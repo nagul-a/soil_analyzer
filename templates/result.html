@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Analysis Results — Soil Classifier</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f4c1e 0%, #1a7a35 40%, #2d9e50 100%);
+      padding: 2rem 1rem;
+    }
+
+    .container { max-width: 860px; margin: 0 auto; }
+
+    /* Back button */
+    .back-btn {
+      display: inline-flex; align-items: center; gap: .4rem;
+      color: #fff; text-decoration: none; font-weight: 600;
+      margin-bottom: 1.2rem; opacity: .9; transition: opacity .2s;
+    }
+    .back-btn:hover { opacity: 1; }
+
+    /* Page title */
+    .page-title {
+      text-align: center; color: #fff; margin-bottom: 1.8rem;
+    }
+    .page-title h1 { font-size: 1.9rem; font-weight: 800; }
+    .page-title p  { opacity: .8; margin-top: .3rem; }
+
+    /* Grid layout */
+    .grid { display: grid; gap: 1.2rem; }
+    .grid-2 { grid-template-columns: 1fr 1fr; }
+    @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    /* Card */
+    .card {
+      background: #fff; border-radius: 16px;
+      box-shadow: 0 8px 30px rgba(0,0,0,.15);
+      overflow: hidden;
+    }
+    .card-head {
+      padding: .85rem 1.2rem;
+      display: flex; align-items: center; gap: .6rem;
+      font-weight: 700; font-size: 1rem; color: #fff;
+    }
+    .card-body { padding: 1.2rem; }
+
+    /* Soil result card */
+    .soil-card .card-head { background: linear-gradient(135deg, #1a7a35, #2d9e50); }
+    .soil-main {
+      display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap;
+    }
+    .soil-img {
+      width: 130px; height: 130px; object-fit: cover;
+      border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.2);
+      flex-shrink: 0;
+    }
+    .soil-info h2 { font-size: 1.5rem; color: #1a7a35; font-weight: 800; }
+    .soil-info p  { color: #555; margin-top: .4rem; font-size: .9rem; line-height: 1.5; }
+    .confidence-bar {
+      margin-top: .8rem; background: #e8f5e9; border-radius: 20px;
+      height: 10px; overflow: hidden; width: 100%; max-width: 260px;
+    }
+    .confidence-fill {
+      height: 100%; border-radius: 20px;
+      background: linear-gradient(90deg, #1a7a35, #56c96e);
+      transition: width 1s ease;
+    }
+    .conf-label { font-size: .8rem; color: #777; margin-top: .3rem; }
+
+    /* Crops */
+    .crops-card .card-head { background: linear-gradient(135deg, #e67e22, #f39c12); }
+    .crop-list { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .crop-tag {
+      padding: .45rem 1rem; border-radius: 20px;
+      background: #fff8e1; border: 1.5px solid #f39c12;
+      color: #9a6a00; font-weight: 600; font-size: .88rem;
+    }
+
+    /* Fertilizers */
+    .fert-card .card-head { background: linear-gradient(135deg, #8e44ad, #9b59b6); }
+    .fert-list { list-style: none; }
+    .fert-list li {
+      padding: .5rem 0; border-bottom: 1px solid #f0f0f0;
+      display: flex; align-items: center; gap: .5rem; font-size: .92rem; color: #444;
+    }
+    .fert-list li:last-child { border-bottom: none; }
+    .fert-list li::before { content: "🧪"; }
+
+    /* Temperature */
+    .temp-card .card-head { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+    .temp-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    .temp-table th {
+      text-align: left; padding: .5rem .6rem;
+      background: #fdf2f2; color: #c0392b; font-weight: 700;
+      border-bottom: 2px solid #f5c6c6;
+    }
+    .temp-table td { padding: .5rem .6rem; border-bottom: 1px solid #f5f5f5; color: #444; }
+    .temp-table tr:last-child td { border-bottom: none; }
+
+    /* Yield */
+    .yield-card .card-head { background: linear-gradient(135deg, #2980b9, #3498db); }
+    .yield-big {
+      text-align: center; padding: .8rem 0;
+    }
+    .yield-big .number {
+      font-size: 3rem; font-weight: 900; color: #2980b9; line-height: 1;
+    }
+    .yield-big .unit { font-size: 1rem; color: #777; margin-top: .3rem; }
+    .yield-params {
+      display: flex; justify-content: center; gap: 2rem;
+      margin-top: .8rem; flex-wrap: wrap;
+    }
+    .yield-param { text-align: center; }
+    .yield-param .val { font-size: 1.1rem; font-weight: 700; color: #2980b9; }
+    .yield-param .lbl { font-size: .75rem; color: #999; margin-top: .15rem; }
+
+    /* Inputs summary */
+    .inputs-card .card-head { background: linear-gradient(135deg, #16a085, #1abc9c); }
+    .inputs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+    .input-item { background: #f0fdfb; border-radius: 10px; padding: .7rem 1rem; }
+    .input-item .lbl { font-size: .75rem; color: #999; }
+    .input-item .val { font-size: 1.1rem; font-weight: 700; color: #16a085; margin-top: .15rem; }
+
+    /* Analyze again btn */
+    .btn-again {
+      display: block; text-align: center; margin-top: 1.5rem;
+      padding: .9rem; border-radius: 12px;
+      background: #fff; color: #1a7a35;
+      font-weight: 700; font-size: 1rem; text-decoration: none;
+      box-shadow: 0 4px 14px rgba(0,0,0,.15);
+      transition: transform .15s, box-shadow .15s;
+    }
+    .btn-again:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,.2); }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <a href="/" class="back-btn">← Analyze Another Sample</a>
+
+  <div class="page-title">
+    <h1>🌿 Soil Analysis Results</h1>
+    <p>AI-powered classification &amp; smart recommendations</p>
+  </div>
+
+  <div class="grid">
+
+    <!-- Soil Classification -->
+    <div class="card soil-card">
+      <div class="card-head">🪨 Soil Classification</div>
+      <div class="card-body">
+        <div class="soil-main">
+          <img src="/{{ image_path }}" alt="Uploaded soil" class="soil-img"/>
+          <div class="soil-info">
+            <h2>{{ soil_name }}</h2>
+            <p>{{ description }}</p>
+            <div class="confidence-bar">
+              <div class="confidence-fill" style="width: {{ confidence }}%"></div>
+            </div>
+            <div class="conf-label">Model confidence: <strong>{{ confidence }}%</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Input Parameters -->
+    <div class="card inputs-card">
+      <div class="card-head">📊 Input Parameters</div>
+      <div class="card-body">
+        <div class="inputs-grid">
+          <div class="input-item">
+            <div class="lbl">🌡️ Temperature</div>
+            <div class="val">{{ temperature }}°C</div>
+          </div>
+          <div class="input-item">
+            <div class="lbl">🌧️ Annual Rainfall</div>
+            <div class="val">{{ rainfall }} mm</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Crop Recommendations -->
+    <div class="card crops-card">
+      <div class="card-head">🌾 Recommended Crops</div>
+      <div class="card-body">
+        <div class="crop-list">
+          {% for crop in crops %}
+          <span class="crop-tag">🌿 {{ crop }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Fertilizer Recommendations -->
+    <div class="card fert-card">
+      <div class="card-head">🧪 Fertilizer Recommendations</div>
+      <div class="card-body">
+        <ul class="fert-list">
+          {% for fert in fertilizers %}
+          <li>{{ fert }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <!-- Temperature Guide -->
+    <div class="card temp-card">
+      <div class="card-head">🌡️ Suitable Temperature per Crop</div>
+      <div class="card-body">
+        <table class="temp-table">
+          <thead>
+            <tr><th>Crop</th><th>Temperature Range</th></tr>
+          </thead>
+          <tbody>
+            {% for crop, info in crop_temps.items() %}
+            <tr>
+              <td>{{ crop }}</td>
+              <td>{{ info.range }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Yield Prediction -->
+    <div class="card yield-card">
+      <div class="card-head">📈 Estimated Yield</div>
+      <div class="card-body">
+        <div class="yield-big">
+          <div class="number">{{ est_yield }}</div>
+          <div class="unit">tons / hectare (estimated)</div>
+        </div>
+        <div class="yield-params">
+          <div class="yield-param">
+            <div class="val">{{ soil_name.split()[0] }}</div>
+            <div class="lbl">Soil Type</div>
+          </div>
+          <div class="yield-param">
+            <div class="val">{{ temperature }}°C</div>
+            <div class="lbl">Temperature</div>
+          </div>
+          <div class="yield-param">
+            <div class="val">{{ rainfall }} mm</div>
+            <div class="lbl">Rainfall</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /grid -->
+
+  <a href="/" class="btn-again">🔄 Analyze Another Soil Sample</a>
+
+</div>
+</body>
+</html>

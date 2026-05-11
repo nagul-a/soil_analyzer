@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Soil Classifier & Crop Advisor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f4c1e 0%, #1a7a35 40%, #2d9e50 100%);
+      display: flex; align-items: center; justify-content: center;
+      padding: 2rem;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.25);
+      max-width: 560px; width: 100%;
+      overflow: hidden;
+    }
+
+    .card-header {
+      background: linear-gradient(135deg, #1a7a35, #2d9e50);
+      padding: 2.5rem 2rem;
+      text-align: center; color: #fff;
+    }
+    .card-header .icon { font-size: 3.5rem; display: block; margin-bottom: .5rem; }
+    .card-header h1 { font-size: 1.7rem; font-weight: 700; letter-spacing: -.5px; }
+    .card-header p  { opacity: .85; margin-top: .4rem; font-size: .95rem; }
+
+    .card-body { padding: 2rem; }
+
+    /* Drop zone */
+    .drop-zone {
+      border: 2.5px dashed #2d9e50;
+      border-radius: 14px;
+      padding: 2.5rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: background .2s, border-color .2s;
+      position: relative;
+    }
+    .drop-zone:hover, .drop-zone.dragover { background: #f0faf3; border-color: #1a7a35; }
+    .drop-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .drop-zone .dz-icon { font-size: 2.8rem; }
+    .drop-zone p { color: #555; margin-top: .5rem; font-size: .95rem; }
+    .drop-zone span { color: #2d9e50; font-weight: 600; }
+    #preview-wrap { display: none; margin-top: 1rem; }
+    #preview-wrap img {
+      max-height: 180px; border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(0,0,0,.15); max-width: 100%;
+    }
+    #file-name { font-size: .85rem; color: #777; margin-top: .4rem; }
+
+    /* Form fields */
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.4rem; }
+    .field label { display: block; font-size: .82rem; font-weight: 600; color: #444; margin-bottom: .35rem; }
+    .field input {
+      width: 100%; padding: .6rem .85rem;
+      border: 1.5px solid #d0d0d0; border-radius: 8px;
+      font-size: .95rem; transition: border-color .2s;
+    }
+    .field input:focus { outline: none; border-color: #2d9e50; }
+    .field .hint { font-size: .75rem; color: #999; margin-top: .25rem; }
+
+    /* Submit */
+    .btn-submit {
+      display: block; width: 100%; margin-top: 1.6rem;
+      padding: .9rem; border: none; border-radius: 10px;
+      background: linear-gradient(135deg, #1a7a35, #2d9e50);
+      color: #fff; font-size: 1.05rem; font-weight: 700;
+      cursor: pointer; transition: opacity .2s, transform .1s;
+      letter-spacing: .3px;
+    }
+    .btn-submit:hover  { opacity: .92; }
+    .btn-submit:active { transform: scale(.98); }
+
+    /* Loading overlay */
+    #loading {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.55); z-index: 999;
+      align-items: center; justify-content: center; flex-direction: column; gap: 1rem;
+    }
+    #loading.show { display: flex; }
+    .spinner {
+      width: 52px; height: 52px;
+      border: 5px solid rgba(255,255,255,.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    #loading p { color: #fff; font-size: 1.1rem; font-weight: 600; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Soil chips */
+    .soil-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.4rem; justify-content: center; }
+    .chip {
+      padding: .3rem .85rem; border-radius: 20px; font-size: .78rem; font-weight: 600;
+      border: 1.5px solid; cursor: default;
+    }
+    .chip.black  { background: #1a1a1a22; border-color: #333; color: #222; }
+    .chip.red    { background: #c0392b22; border-color: #c0392b; color: #922b21; }
+    .chip.sandy  { background: #f39c1222; border-color: #d68910; color: #9a6a00; }
+    .chip.clay   { background: #8e6b3e22; border-color: #8e6b3e; color: #6e4e2a; }
+  </style>
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div><p>Analyzing soil image…</p></div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="icon">🌱</span>
+    <h1>Soil Classifier &amp; Crop Advisor</h1>
+    <p>Upload a soil image to get instant crop &amp; fertilizer recommendations</p>
+  </div>
+
+  <div class="card-body">
+    <form action="/predict" method="POST" enctype="multipart/form-data" id="upload-form">
+
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" name="soil_image" id="file-input" accept="image/*" required />
+        <div class="dz-icon">📷</div>
+        <p><span>Click to upload</span> or drag &amp; drop</p>
+        <p style="font-size:.8rem;color:#aaa;margin-top:.3rem">JPG, PNG, BMP — max 16 MB</p>
+        <div id="preview-wrap">
+          <img id="preview-img" src="" alt="preview" />
+          <div id="file-name"></div>
+        </div>
+      </div>
+
+      <div class="fields">
+        <div class="field">
+          <label>🌡️ Temperature (°C)</label>
+          <input type="number" name="temperature" value="25" min="5" max="50" step="0.5" required />
+          <div class="hint">Current / expected field temperature</div>
+        </div>
+        <div class="field">
+          <label>🌧️ Rainfall (mm/year)</label>
+          <input type="number" name="rainfall" value="800" min="50" max="3000" step="10" required />
+          <div class="hint">Annual rainfall in your region</div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-submit">🔍 Analyze Soil &amp; Get Recommendations</button>
+    </form>
+
+    <div class="soil-chips">
+      <span class="chip black">⬛ Black Soil</span>
+      <span class="chip red">🟥 Red Soil</span>
+      <span class="chip sandy">🟨 Sandy Soil</span>
+      <span class="chip clay">🟫 Clay Soil</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  const input    = document.getElementById("file-input");
+  const dropZone = document.getElementById("drop-zone");
+  const preview  = document.getElementById("preview-img");
+  const wrap     = document.getElementById("preview-wrap");
+  const nameEl   = document.getElementById("file-name");
+  const form     = document.getElementById("upload-form");
+  const loading  = document.getElementById("loading");
+
+  function showPreview(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => { preview.src = e.target.result; wrap.style.display = "block"; };
+    reader.readAsDataURL(file);
+    nameEl.textContent = file.name;
+  }
+
+  input.addEventListener("change", () => showPreview(input.files[0]));
+
+  dropZone.addEventListener("dragover",  e => { e.preventDefault(); dropZone.classList.add("dragover"); });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+  dropZone.addEventListener("drop", e => {
+    e.preventDefault(); dropZone.classList.remove("dragover");
+    const file = e.dataTransfer.files[0];
+    if (file) { input.files = e.dataTransfer.files; showPreview(file); }
+  });
+
+  form.addEventListener("submit", () => loading.classList.add("show"));
+</script>
+</body>
+</html>
